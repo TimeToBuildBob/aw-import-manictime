@@ -77,7 +77,7 @@ def _device_id(name: str) -> str:
     that had to change gets a code made from the original. Otherwise "Laptop 1" and
     "Laptop-1" would share a bucket, and importing one would delete the other's events.
     """
-    name = name.strip() or "computer"
+    name = name or "computer"
     safe = re.sub(r"[^\w.-]+", "-", name)
     if safe == name:
         return name

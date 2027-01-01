@@ -236,7 +236,7 @@ def test_similar_device_names_in_one_database_stay_apart(db: Path, server) -> No
     assert titles(buckets)["Laptop-1-manictime"] == ["second"]  # a name that needs no change keeps its bucket
 
 
-@pytest.mark.parametrize("names", [("Laptop 1", "Laptop-1"), ("Laptop-1", "Laptop 1")])
+@pytest.mark.parametrize("names", [("Laptop 1", "Laptop-1"), ("Laptop-1", "Laptop 1"), ("PC", "PC ")])
 def test_similar_device_names_in_two_databases_stay_apart(db: Path, server, names) -> None:
     url, buckets = server
     other = db.with_name("other.db")
