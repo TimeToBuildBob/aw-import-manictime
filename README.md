@@ -61,3 +61,7 @@ More options for `import-data`: `--skip-tags`, `--dry-run`, and `--aw-url` for a
 ## Contributing
 
 Issues and PRs welcome. If you have a ManicTime export with a different schema or column names, please open an issue with a sanitized sample.
+
+## License
+
+MIT
