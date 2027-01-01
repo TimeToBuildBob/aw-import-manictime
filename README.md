@@ -87,3 +87,7 @@ aw-import-manictime import-data C:\Users\you\AppData\Local\Finkit\ManicTime\Mani
 ## Contributing
 
 Issues and PRs welcome. If you have a ManicTime export with a different schema or column names, please open an issue with a sanitized sample.
+
+## License
+
+MIT
