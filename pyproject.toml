@@ -3,7 +3,7 @@ name = "aw-import-manictime"
 version = "0.1.0"
 description = "Import ManicTime database into ActivityWatch"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "typer>=0.9",
     "requests>=2.28",

@@ -6,75 +6,49 @@ ManicTime is a popular time tracking tool for Windows that automatically records
 
 ## What Gets Imported
 
-- **Application timeline** (`ManicTime/Applications`) — which apps you used and for how long, mapped to window title + application name events
-- **Tags timeline** (`ManicTime/Tags`) — manually tagged time blocks, with project, billable flag, and notes
+| ManicTime timeline | ActivityWatch bucket | Type |
+|---|---|---|
+| Applications: program and window title | `aw-import-manictime-window_<computer>-manictime` | `currentwindow` |
+| Computer usage: active, away, locked, off | `aw-import-manictime-afk_<computer>-manictime` | `afkstatus` |
+| Tags, with notes and billable flag | `aw-import-manictime-tags_<computer>-manictime` | `manictime.tag` |
 
-## Installation
-
-```bash
-uv tool install git+https://github.com/TimeToBuildBob/aw-import-manictime
-```
-
-Or with pip:
-```bash
-pip install git+https://github.com/TimeToBuildBob/aw-import-manictime
-```
+The history appears as a device of its own, `<computer>-manictime`, next to the one ActivityWatch records.
 
 ## Usage
 
-### 1. Locate your ManicTime database
+You need ActivityWatch running, and [uv](https://docs.astral.sh/uv/), which fetches everything else. On Windows, open PowerShell and install uv:
 
-ManicTime stores data in a SQLite database:
-
-```
-Windows: C:\Users\<username>\AppData\Local\Finkit\ManicTime\ManicTimeCore.db
+```powershell
+winget install astral-sh.uv
 ```
 
-The tool tries to find it automatically on Windows. On other platforms, pass the path explicitly.
+Close PowerShell and open it again. Then look at what would be imported:
 
-### 2. Preview your data
-
-```bash
-# Preview application events
-aw-import-manictime preview
-
-# Preview tag events
-aw-import-manictime preview --schema tags
-
-# Preview from explicit path
-aw-import-manictime preview C:\Users\you\AppData\Local\Finkit\ManicTime\ManicTimeCore.db
+```powershell
+uvx --from https://github.com/TimeToBuildBob/aw-import-manictime/archive/refs/heads/master.zip aw-import-manictime preview
 ```
 
-### 3. Import into ActivityWatch
+And import it:
 
-Make sure ActivityWatch is running, then:
-
-```bash
-# Import everything (applications + tags)
-aw-import-manictime import-data
-
-# Dry run to see what would be imported
-aw-import-manictime import-data --dry-run
-
-# Import only application timeline
-aw-import-manictime import-data --skip-tags
-
-# Import from explicit path
-aw-import-manictime import-data C:\Users\you\AppData\Local\Finkit\ManicTime\ManicTimeCore.db
+```powershell
+uvx --from https://github.com/TimeToBuildBob/aw-import-manictime/archive/refs/heads/master.zip aw-import-manictime import-data
 ```
 
-## ActivityWatch Buckets Created
+In ActivityWatch, click **Activity**, choose the device ending in `-manictime`, and go to a day on which ManicTime ran. Your categories apply to it, too. Tags are shown on the **Timeline** page.
 
-| Bucket | Type | Contents |
-|--------|------|----------|
-| `aw-import-manictime_applications` | `manictime.application` | App usage (app name + window title) |
-| `aw-import-manictime_tags` | `manictime.tag` | Manual time tags with project + notes |
+You can run the import again later. It adds what is new and follows your corrections in ManicTime, for the time its database covers; anything older that you imported before stays.
+
+On Windows, the tool finds ManicTime's database by itself (`%LOCALAPPDATA%\Finkit\ManicTime\ManicTimeReports.db`). If yours is somewhere else, for example with the portable version, add the folder at the end of the command: `import-data "D:\ManicTime\Data"`.
+
+More options for `import-data`: `--skip-tags`, `--dry-run`, and `--aw-url` for another ActivityWatch server.
 
 ## Notes
 
-- ManicTime stores times in **local time** without timezone info. Events are imported with UTC timestamps — if your ManicTime data and ActivityWatch are in the same timezone, the timeline will align correctly.
-- Duplicate prevention: ActivityWatch will reject events if you import the same file twice (identical timestamps). Safe to re-run with `--dry-run` to verify counts.
-- The database is read-only — this tool never modifies your ManicTime data.
+- Times are imported in UTC, as ManicTime stores them, so ActivityWatch shows them at the hour they happened.
+- The database is opened read-only. ManicTime may keep running.
+- To undo an import, delete the three buckets on ActivityWatch's **Data** page.
+- Not imported: the Documents timeline (files and websites) and screenshots.
+- Made for the database of ManicTime for Windows, tried with version 2026.3.3.
 
 ## Related Tools
 
