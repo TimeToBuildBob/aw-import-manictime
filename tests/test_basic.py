@@ -183,6 +183,22 @@ def test_importing_again_follows_corrections(db: Path, server) -> None:
     assert sorted(e["data"]["title"] for e in tags) == ["renamed", "tag 1", "tag 4"]
 
 
+def test_an_older_timeline_does_not_make_another_one_lose_history(db: Path, server) -> None:
+    url, buckets = server
+    with sqlite3.connect(db) as conn:  # a tag from before everything else
+        conn.execute(ACTIVITY, (1, 2, "old tag", None, None, None, None,
+                                "2026-11-01 10:00:00", "2026-11-01 15:00:00",
+                                "2026-11-01 10:30:00", "2026-11-01 15:30:00"))  # fmt: skip
+    run("import-data", str(db), "--aw-url", url)
+    (window,) = [b for b in buckets.values() if b["type"] == "currentwindow"]
+    window["events"].append(  # imported earlier, since gone from ManicTime's Applications
+        {"id": 99, "timestamp": "2026-11-15T10:00:00+00:00", "duration": 60, "data": {"app": "old"}}
+    )
+    result = run("import-data", str(db), "--aw-url", url)
+    assert result.exit_code == 0
+    assert [e["id"] for e in window["events"]].count(99) == 1
+
+
 def test_odd_names(db: Path, server) -> None:
     url, buckets = server
     with sqlite3.connect(db) as conn:

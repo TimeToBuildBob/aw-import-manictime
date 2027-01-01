@@ -241,7 +241,7 @@ def import_data(
 ) -> None:
     """Import ManicTime's history. Run it again to bring it up to date."""
     timelines = _load(db_file)
-    span = first, last = _span([e for events in timelines.values() for e in events])
+    first, last = _span([e for events in timelines.values() for e in events])
     for (device, schema), events in timelines.items():
         name, bucket_type = TIMELINES[schema]
         if name == "tags" and skip_tags:
@@ -253,7 +253,10 @@ def import_data(
             console.print(f"{schema} on {device}: {len(events)} events, nothing imported")
             continue
         try:
-            added, removed = _import_timeline(aw_url, bucket, bucket_type, host, events, span)
+            # The start is the timeline's own: another timeline that reaches further back
+            # must not make this bucket drop history that ManicTime has since forgotten.
+            start = _span(events)[0]
+            added, removed = _import_timeline(aw_url, bucket, bucket_type, host, events, (start, last))
         except requests.ConnectionError:
             console.print(f"[red]Cannot connect to ActivityWatch at {aw_url}. Is it running?[/red]")
             raise typer.Exit(1)
