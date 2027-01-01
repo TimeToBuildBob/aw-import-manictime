@@ -1,6 +1,7 @@
 """Tests against the tables as ManicTime 2026.3.3 creates them (only the columns we read)."""
 
 import json
+import re
 import sqlite3
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -206,7 +207,61 @@ def test_odd_names(db: Path, server) -> None:
     add(db, 3, 1, "[/home/me] vim", 1, "2026-12-01 14:30:00")
     assert "[/home/me] vim" in run("preview", str(db)).output
     assert run("import-data", str(db), "--aw-url", url).exit_code == 0
-    assert {b["hostname"] for b in buckets.values()} == {"My-PC-1-B-manictime"}
+    (host,) = {b["hostname"] for b in buckets.values()}
+    assert re.fullmatch(r"My-PC-1-B-[0-9a-f]{8}-manictime", host)
+
+
+def titles(buckets: dict) -> dict[str, list[str]]:
+    """The window titles of every device."""
+    return {
+        b["hostname"]: [e["data"]["title"] for e in b["events"]]
+        for b in buckets.values()
+        if b["type"] == "currentwindow"
+    }
+
+
+def test_similar_device_names_in_one_database_stay_apart(db: Path, server) -> None:
+    url, buckets = server
+    with sqlite3.connect(db) as conn:
+        conn.executescript("""
+            UPDATE Ar_Environment SET DeviceName = 'Laptop 1';
+            INSERT INTO Ar_Environment VALUES ('env2', 'Other', 'Laptop-1'), ('env3', 'Third', 'Laptop#1');
+            INSERT INTO Ar_Timeline VALUES (5, 'ManicTime/Applications', 'env2'), (6, 'ManicTime/Applications', 'env3');
+        """)
+    add(db, 5, 1, "second", None, "2026-12-01 14:30:00")
+    add(db, 6, 1, "third", None, "2026-12-01 14:30:00")
+    for _ in range(2):
+        assert run("import-data", str(db), "--aw-url", url).exit_code == 0
+        assert sorted(titles(buckets).values()) == [["a.txt - Notepad"], ["second"], ["third"]]
+    assert titles(buckets)["Laptop-1-manictime"] == ["second"]  # a name that needs no change keeps its bucket
+
+
+@pytest.mark.parametrize("names", [("Laptop 1", "Laptop-1"), ("Laptop-1", "Laptop 1")])
+def test_similar_device_names_in_two_databases_stay_apart(db: Path, server, names) -> None:
+    url, buckets = server
+    other = db.with_name("other.db")
+    other.write_bytes(db.read_bytes())
+    add(other, 3, 1, "other computer", 1, "2026-12-01 14:30:00")
+    for path, name in zip((db, other), names):
+        with sqlite3.connect(path) as conn:
+            conn.execute("UPDATE Ar_Environment SET DeviceName = ?", (name,))
+    for path in (db, other, db):
+        assert run("import-data", str(path), "--aw-url", url).exit_code == 0
+    assert sorted(titles(buckets).values()) == [["a.txt - Notepad"], ["other computer"]]
+
+
+def test_buckets_of_the_first_version_are_left_alone(db: Path, server) -> None:
+    url, buckets = server
+    for name in ("applications", "tags"):
+        buckets[f"aw-import-manictime_{name}"] = {
+            "type": f"manictime.{name}",
+            "hostname": "imported",
+            "events": [{"id": 1, "timestamp": "2026-12-01T14:10:00+00:00", "duration": 60, "data": {}}],
+        }
+    before = json.dumps(buckets)
+    assert run("import-data", str(db), "--aw-url", url).exit_code == 0
+    assert json.dumps({k: buckets[k] for k in json.loads(before)}) == before
+    assert len(buckets) == 5
 
 
 @pytest.mark.parametrize("name", ["", "ManicTimeCore.db", "ManicTimeReports.db"])

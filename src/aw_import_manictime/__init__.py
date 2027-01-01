@@ -9,6 +9,7 @@ in an internal format. Three of its timelines are imported:
   - ManicTime/Tags:          time the person tagged by hand
 """
 
+import hashlib
 import json
 import os
 import re
@@ -69,6 +70,20 @@ def _parse_time(value: str) -> datetime:
     return time.replace(microsecond=time.microsecond // 1000 * 1000)
 
 
+def _device_id(name: str) -> str:
+    """The device's name as it can stand in a host name and a bucket ID.
+
+    aw-server-rust refuses host names with spaces; "/" and "#" break the URL. A name
+    that had to change gets a code made from the original. Otherwise "Laptop 1" and
+    "Laptop-1" would share a bucket, and importing one would delete the other's events.
+    """
+    name = name.strip() or "computer"
+    safe = re.sub(r"[^\w.-]+", "-", name)
+    if safe == name:
+        return name
+    return f"{safe}-{hashlib.sha256(name.encode()).hexdigest()[:8]}"
+
+
 def _event_data(row: sqlite3.Row) -> dict:
     name = row["Name"].strip()
     group = (row["GroupName"] or "").strip()
@@ -101,9 +116,7 @@ def load_activities(db_path: Path) -> dict[tuple[str, str], list[dict]]:
         start = _parse_time(row["StartUtcTime"])
         duration = (_parse_time(row["EndUtcTime"]) - start).total_seconds()
         if duration > 0:
-            # aw-server-rust refuses host names with spaces; "/" and "#" break the URL
-            device = re.sub(r"[^\w.-]+", "-", row["Device"].strip()) or "computer"
-            timelines[device, row["SchemaName"]].append(
+            timelines[_device_id(row["Device"]), row["SchemaName"]].append(
                 {
                     "timestamp": start.isoformat(),
                     "duration": duration,
